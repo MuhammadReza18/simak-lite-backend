@@ -25,11 +25,6 @@
     <div class="auth-footer">
         Belum punya akun? <a href="/register">Daftar sekarang</a>
     </div>
-
-    <div class="demo-box">
-        <div><strong>Admin:</strong> admin@simak.budiluhur.ac.id / <code>Admin123!</code></div>
-        <div><strong>User:</strong> reza@student.budiluhur.ac.id / <code>User123!</code></div>
-    </div>
 @endsection
 
 @push('scripts')

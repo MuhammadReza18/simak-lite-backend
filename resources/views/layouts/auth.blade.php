@@ -45,11 +45,6 @@
         .btn-primary:disabled { opacity: 0.65; cursor: not-allowed; }
         .auth-footer { margin-top: 18px; text-align: center; font-size: 13px; color: #64748b; }
         .auth-footer a { color: #4f46e5; font-weight: 700; text-decoration: none; }
-        .demo-box {
-            margin-top: 18px; padding: 12px 14px; border-radius: 10px;
-            background: #f8fafc; border: 1px solid #e2e8f0; font-size: 12px; color: #475569; line-height: 1.6;
-        }
-        .demo-box strong { color: #0f172a; }
         .alert-box { padding: 12px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 13px; }
         .alert-error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
         .alert-head { display: flex; align-items: flex-start; gap: 8px; }
