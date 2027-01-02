@@ -24,6 +24,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // KRS (IDOR/BOLA protection via MahasiswaPolicy di controller)
     Route::get('/krs', [KrsController::class, 'index']);
     Route::post('/krs', [KrsController::class, 'store']);
+    Route::delete('/krs', [KrsController::class, 'destroyByPayload']);
     Route::delete('/krs/{mahasiswa}/{mataKuliah}', [KrsController::class, 'destroy']);
 
     // Read & self-update routes (Admin & User; scoping/ownership via Policy)

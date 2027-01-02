@@ -106,9 +106,22 @@ class AcademicCrudTest extends TestCase
         ])->assertCreated()
             ->assertJsonPath('data.total_sks', 3);
 
-        // Drop KRS
+        // Drop KRS via URL params
         $this->deleteJson("/api/krs/{$mhs->id}/{$mkId}")
             ->assertOk()
+            ->assertJsonPath('data.total_sks', 0);
+
+        // Enroll lagi & Drop KRS via body payload (DELETE /api/krs)
+        $this->postJson('/api/krs', [
+            'mahasiswa_id' => $mhs->id,
+            'mata_kuliah_id' => $mkId,
+        ])->assertCreated()
+            ->assertJsonPath('data.total_sks', 3);
+
+        $this->deleteJson('/api/krs', [
+            'mahasiswa_id' => $mhs->id,
+            'mata_kuliah_id' => $mkId,
+        ])->assertOk()
             ->assertJsonPath('data.total_sks', 0);
 
         // Check MataKuliah show includes enrolled array for admin

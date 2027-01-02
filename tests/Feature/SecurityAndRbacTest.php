@@ -106,6 +106,10 @@ class SecurityAndRbacTest extends TestCase
             'mata_kuliah_id' => $mk->id,
         ])->assertForbidden();
         $this->deleteJson("/api/krs/{$mhs2->id}/{$mk->id}")->assertForbidden();
+        $this->deleteJson('/api/krs', [
+            'mahasiswa_id' => $mhs2->id,
+            'mata_kuliah_id' => $mk->id,
+        ])->assertForbidden();
 
         // User1 boleh mengakses & mengisi KRS miliknya sendiri
         $this->getJson("/api/mahasiswa/{$mhs1->id}")->assertOk();

@@ -50,13 +50,31 @@ class KrsController extends Controller
     }
 
     /**
-     * Hapus mata kuliah dari KRS mahasiswa (Admin atau pemilik mahasiswa - cegah IDOR/BOLA).
+     * Hapus mata kuliah dari KRS mahasiswa via URL parameter (Admin atau pemilik mahasiswa - cegah IDOR/BOLA).
      */
     public function destroy(Mahasiswa $mahasiswa, MataKuliah $mataKuliah): JsonResponse
     {
         Gate::authorize('manageKrs', $mahasiswa);
 
         $mahasiswa->mataKuliah()->detach($mataKuliah->id);
+
+        return response()->json([
+            'message' => 'Mata kuliah berhasil dihapus dari KRS.',
+            'data' => new MahasiswaResource($mahasiswa->fresh()->load('mataKuliah.dosen')),
+        ]);
+    }
+
+    /**
+     * Hapus mata kuliah dari KRS via body/query { mahasiswa_id, mata_kuliah_id } (alternatif DELETE /api/krs).
+     */
+    public function destroyByPayload(StoreKrsRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+        $mahasiswa = Mahasiswa::findOrFail($validated['mahasiswa_id']);
+
+        Gate::authorize('manageKrs', $mahasiswa);
+
+        $mahasiswa->mataKuliah()->detach($validated['mata_kuliah_id']);
 
         return response()->json([
             'message' => 'Mata kuliah berhasil dihapus dari KRS.',
