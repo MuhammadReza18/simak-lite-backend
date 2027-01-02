@@ -3,31 +3,86 @@
 @section('title', 'Tambah Mata Kuliah')
 
 @section('content')
-    <h1>Form Input Mata Kuliah</h1>
-    
-    <div style="background: white; padding: 20px; border-radius: 8px; max-width: 600px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-        <form method="POST" action="/matkul">
-            @csrf
-            
-            <!-- Dropdown Relasi Dosen -->
-            <div style="margin-bottom: 15px;">
-                <label for="dosen_id" style="display: block; font-weight: bold; margin-bottom: 5px;">Dosen Pengampu</label>
-                <select name="dosen_id" id="dosen_id" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;" required>
-                    <option value="">-- Pilih Dosen --</option>
-                    @foreach($dosens as $d)
-                        <option value="{{ $d->id }}">{{ $d->nama }} ({{ $d->prodi }})</option>
-                    @endforeach
-                </select>
+    <div class="page-header">
+        <div>
+            <h1 class="page-title">Tambah Mata Kuliah</h1>
+            <p class="page-subtitle">Endpoint khusus Admin (<code>POST /api/matkul</code>).</p>
+        </div>
+    </div>
+
+    <div id="alert-area"></div>
+
+    <div class="form-card">
+        <div id="loading-area" class="table-state"><span class="spinner"></span> Memuat daftar dosen...</div>
+        <form id="create-form" style="display:none;">
+            <div class="form-group">
+                <label for="dosen_id">Dosen Pengampu</label>
+                <select id="dosen_id" required></select>
             </div>
-
-            <!-- Menggunakan Component FormInput Reusable -->
-            <x-form-input name="kode" label="Kode Mata Kuliah" />
-            <x-form-input name="nama" label="Nama Mata Kuliah" />
-            <x-form-input name="sks" label="Jumlah SKS" type="number" />
-
-            <button type="submit" style="padding: 10px 20px; background: #1e3a8a; color: white; border: none; border-radius: 4px; cursor: pointer;">
-                Simpan Mata Kuliah
-            </button>
+            <div class="form-group">
+                <label for="kode">Kode Mata Kuliah</label>
+                <input type="text" id="kode" required placeholder="Contoh: IF301">
+            </div>
+            <div class="form-group">
+                <label for="nama">Nama Mata Kuliah</label>
+                <input type="text" id="nama" required placeholder="Contoh: Arsitektur Cloud">
+            </div>
+            <div class="form-group">
+                <label for="sks">Jumlah SKS (1 - 6)</label>
+                <input type="number" id="sks" min="1" max="6" required value="3">
+            </div>
+            <div style="display:flex; gap:10px;">
+                <button type="submit" id="btn-submit" class="btn-primary"><i class="ri-save-line"></i> Simpan Mata Kuliah</button>
+                <a href="/matkul" class="btn-outline">Batal</a>
+            </div>
         </form>
     </div>
 @endsection
+
+@push('scripts')
+<script>
+    const alertArea = document.getElementById('alert-area');
+    const loadingArea = document.getElementById('loading-area');
+    const form = document.getElementById('create-form');
+    const dosenSelect = document.getElementById('dosen_id');
+    const btn = document.getElementById('btn-submit');
+
+    (async () => {
+        try {
+            const res = await SimakApi.request('/dosen?per_page=50');
+            const dosens = res.data || [];
+            dosenSelect.innerHTML = `<option value="">-- Pilih Dosen --</option>` + dosens.map((d) =>
+                `<option value="${d.id}">${SimakApi.escapeHtml(d.nama)} (${SimakApi.escapeHtml(d.prodi)})</option>`
+            ).join('');
+            loadingArea.style.display = 'none';
+            form.style.display = 'block';
+        } catch (err) {
+            loadingArea.style.display = 'none';
+            SimakApi.renderAlert(alertArea, err);
+        }
+    })();
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        SimakApi.clearAlert(alertArea);
+        SimakApi.setButtonLoading(btn, true, 'Menyimpan...');
+        try {
+            const res = await SimakApi.request('/matkul', {
+                method: 'POST',
+                body: {
+                    dosen_id: Number(dosenSelect.value),
+                    kode: document.getElementById('kode').value.trim(),
+                    nama: document.getElementById('nama').value.trim(),
+                    sks: Number(document.getElementById('sks').value),
+                },
+            });
+            SimakApi.toast(res.message || 'Mata kuliah berhasil ditambahkan.');
+            setTimeout(() => { window.location.href = '/matkul'; }, 500);
+        } catch (err) {
+            SimakApi.renderAlert(alertArea, err);
+        } finally {
+            SimakApi.setButtonLoading(btn, false);
+        }
+    });
+</script>
+@endpush

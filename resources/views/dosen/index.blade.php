@@ -3,35 +3,27 @@
 @section('title', 'Data Dosen')
 
 @section('content')
-    <div class="page-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+    <div class="page-header">
         <div>
             <h1 class="page-title">Data Dosen</h1>
-            <p class="page-subtitle">Daftar dosen pengampu beserta jumlah mata kuliah yang diajarkan.</p>
+            <p class="page-subtitle">Daftar dosen pengampu beserta jumlah mata kuliah (via <code>GET /api/dosen</code>).</p>
         </div>
-        <a href="/matkul/create" class="btn-primary">
-            <i class="ri-book-open-line"></i> Tambah Mata Kuliah
+        <a href="/dosen/create" data-admin-only class="btn-primary" style="display:none;">
+            <i class="ri-user-add-line"></i> Tambah Dosen
         </a>
     </div>
 
-    <!-- Search Bar -->
-    <div class="card" style="padding: 16px 20px; margin-bottom: 20px;">
-        <form action="/dosen" method="GET" style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
-            <div style="flex: 1; min-width: 240px;">
-                <input type="text" name="search" value="{{ $search ?? '' }}" placeholder="Cari nama dosen, NIP, atau prodi...">
-            </div>
-            <button type="submit" class="btn-primary">
-                <i class="ri-search-line"></i> Cari
-            </button>
-            @if(!empty($search))
-                <a href="/dosen" class="btn-primary" style="background: #64748b; box-shadow: none;">
-                    <i class="ri-refresh-line"></i> Reset
-                </a>
-            @endif
+    <div id="alert-area"></div>
+
+    <div class="card" style="padding: 16px 20px; margin-bottom: 18px;">
+        <form id="filter-form" class="filter-bar">
+            <input type="text" id="search" class="search-input" placeholder="Cari nama dosen, NIP, atau prodi...">
+            <button type="submit" class="btn-primary"><i class="ri-search-line"></i> Cari</button>
+            <button type="button" id="btn-reset" class="btn-outline"><i class="ri-refresh-line"></i> Reset</button>
         </form>
     </div>
 
-    <!-- Tabel Data Dosen -->
-    <div class="table-container" style="margin-top: 0;">
+    <div class="table-container">
         <table>
             <thead>
                 <tr>
@@ -42,31 +34,83 @@
                     <th style="text-align: center;">Aksi</th>
                 </tr>
             </thead>
-            <tbody>
-                @forelse($dosens as $dosen)
-                    <tr>
-                        <td><strong>{{ $dosen->nip }}</strong></td>
-                        <td>{{ $dosen->nama }}</td>
-                        <td>{{ $dosen->prodi }}</td>
-                        <td>
-                            <span style="padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 12px; background: #eef2ff; color: #4f46e5;">
-                                {{ $dosen->mataKuliahs->count() }} Mata Kuliah
-                            </span>
-                        </td>
-                        <td style="text-align: center;">
-                            <a href="/dosen/{{ $dosen->id }}" style="padding: 6px 12px; border-radius: 8px; background: #eef2ff; color: #4f46e5; text-decoration: none; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
-                                <i class="ri-eye-line"></i> Lihat Detail
-                            </a>
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="5" style="text-align: center; padding: 32px; color: #94a3b8;">
-                            Data dosen tidak ditemukan.
-                        </td>
-                    </tr>
-                @endforelse
-            </tbody>
+            <tbody id="tbody-dosen"></tbody>
         </table>
     </div>
+    <div id="pagination-area"></div>
 @endsection
+
+@push('scripts')
+<script>
+    const tbody = document.getElementById('tbody-dosen');
+    const alertArea = document.getElementById('alert-area');
+    const paginationArea = document.getElementById('pagination-area');
+    const searchInput = document.getElementById('search');
+    let currentPage = 1;
+
+    async function loadDosen(page = 1) {
+        currentPage = page;
+        SimakApi.clearAlert(alertArea);
+        tbody.innerHTML = SimakApi.loadingRow(5);
+
+        try {
+            const qs = SimakApi.buildQuery({ search: searchInput.value, page, per_page: 10 });
+            const res = await SimakApi.request(`/dosen${qs}`);
+            const rows = res.data || [];
+
+            if (!rows.length) {
+                tbody.innerHTML = SimakApi.emptyRow(5, 'Data dosen tidak ditemukan.');
+                paginationArea.innerHTML = '';
+                return;
+            }
+
+            const isAdmin = SimakApi.isAdmin();
+            tbody.innerHTML = rows.map((d) => `
+                <tr>
+                    <td><strong>${SimakApi.escapeHtml(d.nip)}</strong></td>
+                    <td>${SimakApi.escapeHtml(d.nama)}</td>
+                    <td>${SimakApi.escapeHtml(d.prodi)}</td>
+                    <td><span class="badge badge-indigo">${SimakApi.escapeHtml(d.jumlah_mata_kuliah ?? (d.mata_kuliahs?.length || 0))} Mata Kuliah</span></td>
+                    <td>
+                        <div class="actions-row">
+                            <a href="/dosen/${d.id}" class="btn-soft-indigo"><i class="ri-eye-line"></i> Detail</a>
+                            ${isAdmin ? `
+                                <a href="/dosen/${d.id}/edit" class="btn-soft-amber"><i class="ri-edit-line"></i> Edit</a>
+                                <button type="button" class="btn-soft-red" onclick="deleteDosen(${d.id}, '${SimakApi.escapeHtml(d.nama)}')"><i class="ri-delete-bin-line"></i> Hapus</button>
+                            ` : ''}
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+
+            SimakApi.renderPagination(paginationArea, res.meta, loadDosen);
+        } catch (err) {
+            tbody.innerHTML = SimakApi.emptyRow(5, 'Gagal memuat data dosen.');
+            SimakApi.renderAlert(alertArea, err);
+        }
+    }
+
+    async function deleteDosen(id, nama) {
+        if (!confirm(`Yakin ingin menghapus dosen ${nama}? Mata kuliah terkait akan ikut terhapus.`)) return;
+        SimakApi.clearAlert(alertArea);
+        try {
+            const res = await SimakApi.request(`/dosen/${id}`, { method: 'DELETE' });
+            SimakApi.toast(res.message || 'Data dosen berhasil dihapus.');
+            loadDosen(currentPage);
+        } catch (err) {
+            SimakApi.renderAlert(alertArea, err);
+        }
+    }
+
+    document.getElementById('filter-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        loadDosen(1);
+    });
+    document.getElementById('btn-reset').addEventListener('click', () => {
+        searchInput.value = '';
+        loadDosen(1);
+    });
+
+    loadDosen(1);
+</script>
+@endpush

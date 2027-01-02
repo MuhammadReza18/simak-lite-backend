@@ -1,0 +1,442 @@
+{
+  "info": {
+    "name": "SIMAK-Lite RESTful API (UAS PG184)",
+    "description": "Koleksi pengujian lengkap SIMAK-Lite: Autentikasi Sanctum, RBAC (admin vs user), IDOR/BOLA, Validasi 422, Rate Limiting 429, serta CRUD Mahasiswa/Dosen/Matkul/KRS.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000/api" },
+    { "key": "token", "value": "" },
+    { "key": "admin_token", "value": "" },
+    { "key": "user_token", "value": "" },
+    { "key": "mahasiswa_id", "value": "1" },
+    { "key": "dosen_id", "value": "1" },
+    { "key": "matkul_id", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "1. Auth (Sanctum)",
+      "item": [
+        {
+          "name": "Register User Baru",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mahasiswa Baru\",\n  \"email\": \"baru@student.budiluhur.ac.id\",\n  \"password\": \"Password123!\",\n  \"password_confirmation\": \"Password123!\",\n  \"nim\": \"231150099\",\n  \"prodi\": \"Teknik Informatika\",\n  \"semester\": 5\n}"
+            },
+            "url": "{{base_url}}/register"
+          }
+        },
+        {
+          "name": "Login Admin (Auto Save Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.token) {",
+                  "  pm.collectionVariables.set('token', json.token);",
+                  "  pm.collectionVariables.set('admin_token', json.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@simak.budiluhur.ac.id\",\n  \"password\": \"Admin123!\"\n}"
+            },
+            "url": "{{base_url}}/login"
+          }
+        },
+        {
+          "name": "Login User / Mahasiswa (Auto Save Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.token) {",
+                  "  pm.collectionVariables.set('token', json.token);",
+                  "  pm.collectionVariables.set('user_token', json.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"reza@student.budiluhur.ac.id\",\n  \"password\": \"User123!\"\n}"
+            },
+            "url": "{{base_url}}/login"
+          }
+        },
+        {
+          "name": "Get Profile (/me)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/me"
+          }
+        },
+        {
+          "name": "Logout (Revoke Token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Dashboard",
+      "item": [
+        {
+          "name": "Get Dashboard Stats",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/dashboard"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Mahasiswa (apiResource)",
+      "item": [
+        {
+          "name": "List Mahasiswa (+ Search, Filter, Pagination)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/mahasiswa?search=&status=&page=1&per_page=10"
+          }
+        },
+        {
+          "name": "Show Mahasiswa",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/mahasiswa/{{mahasiswa_id}}"
+          }
+        },
+        {
+          "name": "Create Mahasiswa (Admin Only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nim\": \"231150050\",\n  \"nama\": \"Dewi Lestari\",\n  \"prodi\": \"Teknik Informatika\",\n  \"semester\": 3,\n  \"email\": \"dewi@student.budiluhur.ac.id\",\n  \"status\": \"aktif\"\n}"
+            },
+            "url": "{{base_url}}/mahasiswa"
+          }
+        },
+        {
+          "name": "Update Mahasiswa",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Muhammad Reza\",\n  \"prodi\": \"Teknik Informatika\",\n  \"semester\": 6,\n  \"email\": \"reza@student.budiluhur.ac.id\",\n  \"status\": \"aktif\"\n}"
+            },
+            "url": "{{base_url}}/mahasiswa/{{mahasiswa_id}}"
+          }
+        },
+        {
+          "name": "Delete Mahasiswa (Admin Only)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+            ],
+            "url": "{{base_url}}/mahasiswa/{{mahasiswa_id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Dosen (apiResource)",
+      "item": [
+        {
+          "name": "List Dosen",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/dosen?search=&page=1&per_page=10"
+          }
+        },
+        {
+          "name": "Show Dosen",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/dosen/{{dosen_id}}"
+          }
+        },
+        {
+          "name": "Create Dosen (Admin Only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nip\": \"19950101202601\",\n  \"nama\": \"Dr. Eko Prasetyo, M.Kom.\",\n  \"prodi\": \"Teknik Informatika\"\n}"
+            },
+            "url": "{{base_url}}/dosen"
+          }
+        },
+        {
+          "name": "Update Dosen (Admin Only)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Dr. Eko Prasetyo, M.T.\"\n}"
+            },
+            "url": "{{base_url}}/dosen/{{dosen_id}}"
+          }
+        },
+        {
+          "name": "Delete Dosen (Admin Only)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+            ],
+            "url": "{{base_url}}/dosen/{{dosen_id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Mata Kuliah (apiResource)",
+      "item": [
+        {
+          "name": "List Mata Kuliah",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/matkul?search=&sks=&page=1&per_page=10"
+          }
+        },
+        {
+          "name": "Show Mata Kuliah",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/matkul/{{matkul_id}}"
+          }
+        },
+        {
+          "name": "Create Mata Kuliah (Admin Only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dosen_id\": 1,\n  \"kode\": \"IF305\",\n  \"nama\": \"Cloud Computing\",\n  \"sks\": 3\n}"
+            },
+            "url": "{{base_url}}/matkul"
+          }
+        },
+        {
+          "name": "Update Mata Kuliah (Admin Only)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sks\": 4\n}"
+            },
+            "url": "{{base_url}}/matkul/{{matkul_id}}"
+          }
+        },
+        {
+          "name": "Delete Mata Kuliah (Admin Only)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+            ],
+            "url": "{{base_url}}/matkul/{{matkul_id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. KRS",
+      "item": [
+        {
+          "name": "List KRS",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/krs"
+          }
+        },
+        {
+          "name": "Ambil Mata Kuliah (POST /krs)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mahasiswa_id\": 1,\n  \"mata_kuliah_id\": 3\n}"
+            },
+            "url": "{{base_url}}/krs"
+          }
+        },
+        {
+          "name": "Hapus Mata Kuliah dari KRS",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/krs/1/3"
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Skenario Uji Keamanan (Demo UAS)",
+      "item": [
+        {
+          "name": "Tanpa Token -> HTTP 401",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/mahasiswa"
+          }
+        },
+        {
+          "name": "User Akses Endpoint Admin -> HTTP 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{user_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": "{{base_url}}/mahasiswa"
+          }
+        },
+        {
+          "name": "Uji IDOR/BOLA (User1 lihat Mhs2) -> HTTP 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{user_token}}" }
+            ],
+            "url": "{{base_url}}/mahasiswa/2"
+          }
+        },
+        {
+          "name": "Validasi Gagal -> HTTP 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nim\": \"\",\n  \"email\": \"format-salah\",\n  \"semester\": 99\n}"
+            },
+            "url": "{{base_url}}/mahasiswa"
+          }
+        }
+      ]
+    }
+  ]
+}

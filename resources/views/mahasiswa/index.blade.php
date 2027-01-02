@@ -3,43 +3,34 @@
 @section('title', 'Data Mahasiswa')
 
 @section('content')
-    <div class="page-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+    <div class="page-header">
         <div>
             <h1 class="page-title">Data Mahasiswa</h1>
-            <p class="page-subtitle">Kelola seluruh data mahasiswa terdaftar di SIMAK-Lite.</p>
+            <p class="page-subtitle">Admin melihat seluruh data; user biasa hanya melihat profil miliknya (anti-IDOR).</p>
         </div>
-        <a href="/mahasiswa/create" class="btn-primary">
+        <a href="/mahasiswa/create" data-admin-only class="btn-primary" style="display:none;">
             <i class="ri-user-add-line"></i> Tambah Mahasiswa
         </a>
     </div>
 
-    <!-- Notifikasi Sukses -->
-    @if(session('success'))
-        <div style="background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; padding: 14px 18px; border-radius: 12px; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600;">
-            <i class="ri-checkbox-circle-fill" style="font-size: 18px; color: #059669;"></i>
-            {{ session('success') }}
-        </div>
-    @endif
+    <div id="alert-area"></div>
 
-    <!-- Search Bar -->
-    <div class="card" style="padding: 16px 20px; margin-bottom: 20px;">
-        <form action="/mahasiswa" method="GET" style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
-            <div style="flex: 1; min-width: 240px; position: relative;">
-                <input type="text" name="search" value="{{ $search ?? '' }}" placeholder="Cari nama mahasiswa, NIM, atau prodi...">
-            </div>
-            <button type="submit" class="btn-primary">
-                <i class="ri-search-line"></i> Cari
-            </button>
-            @if(!empty($search))
-                <a href="/mahasiswa" class="btn-primary" style="background: #64748b; box-shadow: none;">
-                    <i class="ri-refresh-line"></i> Reset
-                </a>
-            @endif
+    <div class="card" style="padding: 16px 20px; margin-bottom: 18px;">
+        <form id="filter-form" class="filter-bar">
+            <input type="text" id="search" class="search-input" placeholder="Cari nama mahasiswa, NIM, atau prodi...">
+            <select id="status" class="filter-select">
+                <option value="">Semua Status</option>
+                <option value="aktif">Aktif</option>
+                <option value="cuti">Cuti</option>
+                <option value="nonaktif">Nonaktif</option>
+                <option value="lulus">Lulus</option>
+            </select>
+            <button type="submit" class="btn-primary"><i class="ri-search-line"></i> Cari</button>
+            <button type="button" id="btn-reset" class="btn-outline"><i class="ri-refresh-line"></i> Reset</button>
         </form>
     </div>
 
-    <!-- Tabel Mahasiswa -->
-    <div class="table-container" style="margin-top: 0;">
+    <div class="table-container" id="table-wrap">
         <table>
             <thead>
                 <tr>
@@ -51,44 +42,94 @@
                     <th style="text-align: center;">Aksi</th>
                 </tr>
             </thead>
-            <tbody>
-                @forelse($mahasiswa as $mhs)
+            <tbody id="tbody-mahasiswa"></tbody>
+        </table>
+    </div>
+    <div id="pagination-area"></div>
+@endsection
+
+@push('scripts')
+<script>
+    const tbody = document.getElementById('tbody-mahasiswa');
+    const alertArea = document.getElementById('alert-area');
+    const paginationArea = document.getElementById('pagination-area');
+    const searchInput = document.getElementById('search');
+    const statusSelect = document.getElementById('status');
+
+    let currentPage = 1;
+
+    async function loadMahasiswa(page = 1) {
+        currentPage = page;
+        SimakApi.clearAlert(alertArea);
+        tbody.innerHTML = SimakApi.loadingRow(6);
+
+        try {
+            const qs = SimakApi.buildQuery({
+                search: searchInput.value,
+                status: statusSelect.value,
+                page,
+                per_page: 10,
+            });
+            const res = await SimakApi.request(`/mahasiswa${qs}`);
+            const rows = res.data || [];
+
+            if (!rows.length) {
+                tbody.innerHTML = SimakApi.emptyRow(6, 'Data mahasiswa tidak ditemukan.');
+                paginationArea.innerHTML = '';
+                return;
+            }
+
+            const isAdmin = SimakApi.isAdmin();
+            tbody.innerHTML = rows.map((mhs) => {
+                const badgeClass = mhs.status === 'aktif' ? 'badge-green' : 'badge-red';
+                const statusText = mhs.status ? mhs.status.charAt(0).toUpperCase() + mhs.status.slice(1) : '-';
+                return `
                     <tr>
-                        <td><strong>{{ $mhs->nim }}</strong></td>
-                        <td>{{ $mhs->nama }}</td>
-                        <td>{{ $mhs->prodi }}</td>
-                        <td>Semester {{ $mhs->semester }}</td>
+                        <td><strong>${SimakApi.escapeHtml(mhs.nim)}</strong></td>
+                        <td>${SimakApi.escapeHtml(mhs.nama)}</td>
+                        <td>${SimakApi.escapeHtml(mhs.prodi)}</td>
+                        <td>Semester ${SimakApi.escapeHtml(mhs.semester)}</td>
+                        <td><span class="badge ${badgeClass}">${SimakApi.escapeHtml(statusText)}</span></td>
                         <td>
-                            <span style="padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 12px; background: {{ $mhs->status == 'aktif' ? '#dcfce7' : '#fee2e2' }}; color: {{ $mhs->status == 'aktif' ? '#15803d' : '#b91c1c' }};">
-                                {{ ucfirst($mhs->status) }}
-                            </span>
-                        </td>
-                        <td>
-                            <div style="display: flex; gap: 8px; justify-content: center;">
-                                <a href="/mahasiswa/{{ $mhs->id }}" style="padding: 6px 10px; border-radius: 8px; background: #eef2ff; color: #4f46e5; text-decoration: none; font-size: 13px; font-weight: 600;">
-                                    <i class="ri-eye-line"></i> Detail
-                                </a>
-                                <a href="/mahasiswa/{{ $mhs->id }}/edit" style="padding: 6px 10px; border-radius: 8px; background: #fffbeb; color: #d97706; text-decoration: none; font-size: 13px; font-weight: 600;">
-                                    <i class="ri-edit-line"></i> Edit
-                                </a>
-                                <form action="/mahasiswa/{{ $mhs->id }}" method="POST" onsubmit="return confirm('Yakin ingin menghapus data {{ $mhs->nama }}?');" style="display: inline;">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" style="padding: 6px 10px; border-radius: 8px; background: #fef2f2; color: #dc2626; border: none; cursor: pointer; font-size: 13px; font-weight: 600;">
-                                        <i class="ri-delete-bin-line"></i> Hapus
-                                    </button>
-                                </form>
+                            <div class="actions-row">
+                                <a href="/mahasiswa/${mhs.id}" class="btn-soft-indigo"><i class="ri-eye-line"></i> Detail</a>
+                                <a href="/mahasiswa/${mhs.id}/edit" class="btn-soft-amber"><i class="ri-edit-line"></i> Edit</a>
+                                ${isAdmin ? `<button type="button" class="btn-soft-red" onclick="deleteMahasiswa(${mhs.id}, '${SimakApi.escapeHtml(mhs.nama)}')"><i class="ri-delete-bin-line"></i> Hapus</button>` : ''}
                             </div>
                         </td>
                     </tr>
-                @empty
-                    <tr>
-                        <td colspan="6" style="text-align: center; padding: 32px; color: #94a3b8;">
-                            Data mahasiswa tidak ditemukan.
-                        </td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-@endsection
+                `;
+            }).join('');
+
+            SimakApi.renderPagination(paginationArea, res.meta, loadMahasiswa);
+        } catch (err) {
+            tbody.innerHTML = SimakApi.emptyRow(6, 'Gagal memuat data.');
+            SimakApi.renderAlert(alertArea, err);
+        }
+    }
+
+    async function deleteMahasiswa(id, nama) {
+        if (!confirm(`Yakin ingin menghapus data ${nama}?`)) return;
+        SimakApi.clearAlert(alertArea);
+        try {
+            const res = await SimakApi.request(`/mahasiswa/${id}`, { method: 'DELETE' });
+            SimakApi.toast(res.message || 'Data mahasiswa berhasil dihapus.');
+            loadMahasiswa(currentPage);
+        } catch (err) {
+            SimakApi.renderAlert(alertArea, err);
+        }
+    }
+
+    document.getElementById('filter-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        loadMahasiswa(1);
+    });
+    document.getElementById('btn-reset').addEventListener('click', () => {
+        searchInput.value = '';
+        statusSelect.value = '';
+        loadMahasiswa(1);
+    });
+
+    loadMahasiswa(1);
+</script>
+@endpush
