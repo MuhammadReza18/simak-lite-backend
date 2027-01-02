@@ -75,6 +75,14 @@ docker compose up --build
 ```
 Aplikasi akan berjalan di `http://localhost:8000` dengan database MySQL 8.0 otomatis.
 
+## Deploy di Railway
+
+Proyek ini sudah dilengkapi `railway.json`, `Dockerfile`, dan `docker/start.sh` yang otomatis:
+1. Membersihkan cache konfigurasi (`php artisan config:clear`).
+2. Menjalankan migrasi (`php artisan migrate --force`) dengan retry otomatis jika database belum siap.
+3. Menjalankan seeder idempotent (`php artisan db:seed --force`) — bisa dinonaktifkan dengan menyetel variable `RUN_SEEDER=false` di Railway.
+4. Menyalakan server Laravel pada `$PORT` yang diberikan Railway (`healthcheckPath: /up`).
+
 ---
 
 ## Daftar Endpoint RESTful API
